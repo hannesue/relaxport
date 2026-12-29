@@ -35,14 +35,13 @@ function fly() {
   const at = [current[5], current[4]];
   if (!pin) { const el = document.createElement('div'); el.className = 'pulse'; pin = new maplibregl.Marker({ element: el }); }
   pin.setLngLat(at).addTo(map);
-  map.flyTo({ center: at, zoom: 11.2, padding: { top: 90, bottom: 230, left: 0, right: 0 } });
+  map.flyTo({ center: at, zoom: 11.2, padding: { top: 70, bottom: 320, left: 0, right: 0 } });
 }
 
 /* ---------- Home ---------- */
 function select(code) {
   current = byCode.get(code);
   const d = distance(current);
-  $('hCode').textContent = code;
   $('hName').textContent = current[1];
   $('hSub').textContent = d == null ? current[2] : d < 5 ? 'You are here' : far(d);
   $('relax').disabled = false;
@@ -51,8 +50,7 @@ function select(code) {
 
 const nearestList = n => airports.map(a => [distance(a), a]).sort((x, y) => x[0] - y[0]).slice(0, n).map(x => x[1]);
 
-function locate(manual) {
-  if (manual === true) picked = false;
+function locate() {
   const fallback = () => { if (!current) { select('DUB'); $('hSub').textContent = 'Location off, showing Dublin'; } };
   if (!navigator.geolocation) return fallback();
   navigator.geolocation.getCurrentPosition(({ coords }) => {
@@ -119,32 +117,40 @@ async function loadOsm(a) {
 }
 
 function render() {
-  const all = spotsFor(), box = $('list'), ok = Array.isArray(all);
+  const all = spotsFor(), box = $('list');
   document.querySelectorAll('.switch button').forEach(b => b.classList.toggle('on', b.dataset.f === filter));
-  for (const [id, f] of [['nFree', 'free'], ['nPaid', 'paid']]) {
-    const n = ok ? all.filter(s => s.t === f).length : null;
-    $(id).textContent = n == null ? '…' : n === 1 ? '1 spot' : `${n} spots`;
-  }
   const empty = text => box.innerHTML = `<p class="empty">${text}</p>`;
   if (all === 'loading') return empty('Looking for calm corners…');
   if (all === 'error') { delete osm[current[0]]; return empty('Could not reach the map data. Go home and tap Relax to retry.'); }
   const spots = (all || []).filter(s => s.t === filter);
   if (!spots.length) return empty(`No ${filter} spot found here yet.`);
-  box.replaceChildren(...spots.map(s => {
+  box.replaceChildren(...spots.map((s, i) => {
     const el = document.createElement('article'); el.className = 'spot';
-    el.innerHTML = `<div class="top"><div class="tags">${[s.term, s.zone].filter(Boolean).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div><span class="price">${esc(s.price || (s.t === 'free' ? 'Free' : ''))}</span></div>
-      <h2>${esc(s.n)}</h2><div class="where">${esc(s.where)}</div><p>${esc(s.review)}</p>
-      <div class="act"><button class="go">Guide me</button><a href="${esc(s.src)}" target="_blank" rel="noopener">Source</a></div>`;
+    el.style.animationDelay = `${i * 90}ms`;
+    el.innerHTML = `<div class="row1"><div><h2>${esc(s.n)}</h2><div class="where">${s.price ? `<span class="price">${esc(s.price)}</span> · ` : ''}${esc([s.term, s.where].filter(Boolean)[0] || '')}</div></div><button class="go" aria-label="Guide me to ${esc(s.n)}">➤</button></div>
+      <div class="more" hidden><p>${esc(s.review)}</p><p class="where">${esc([s.term, s.zone, s.where].filter(Boolean).join(' · '))}</p><a href="${esc(s.src)}" target="_blank" rel="noopener">Source</a></div>`;
+    el.onclick = e => { if (!e.target.closest('a,.go')) el.querySelector('.more').hidden = !el.querySelector('.more').hidden; };
     el.querySelector('.go').onclick = () => openGuide(current, s, here);
     return el;
   }));
 }
 
+// The Relax button grows into the next page
+function bloom() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { location.hash = 'relax'; return; }
+  const r = $('relax').getBoundingClientRect(), el = document.createElement('div');
+  el.className = 'bloom';
+  Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  document.body.append(el);
+  el.getBoundingClientRect(); // start the transition from the button size
+  el.style.transform = `scale(${Math.hypot(innerWidth, innerHeight) * 2.2 / r.width})`;
+  setTimeout(() => { location.hash = 'relax'; setTimeout(() => { el.style.opacity = 0; setTimeout(() => el.remove(), 500); }, 80); }, 620);
+}
+
 document.querySelectorAll('.switch button').forEach(b => b.onclick = () => { filter = b.dataset.f; render(); });
-$('relax').onclick = () => { location.hash = 'relax'; };
+$('relax').onclick = bloom;
 $('back').onclick = () => { history.replaceState(null, '', location.pathname); show(); };
 addEventListener('hashchange', show);
-$('locate').onclick = () => locate(true);
 $('demo').onclick = () => openGuide(current, { n: 'Quiet lounge (demo)', gate: 'A1', where: 'Demo terminal' }, null, true);
 history.replaceState(null, '', location.pathname);
 locate();

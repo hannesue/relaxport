@@ -16,14 +16,9 @@
 <main id="home">
   <div id="map"></div>
   <header class="logo"><img src="icon.svg" alt=""><span>relax<b>port</b></span></header>
-  <button id="locate" aria-label="Use my location">◎</button>
   <div class="dock">
-    <button id="change">
-      <span class="code" id="hCode">···</span>
-      <span class="who"><strong id="hName">Finding your airport</strong><small id="hSub">One moment</small></span>
-      <span class="swap">Change</span>
-    </button>
-    <button id="relax" disabled>Relax</button>
+    <button id="change"><strong id="hName">Finding your airport</strong><small id="hSub">One moment</small></button>
+    <div class="breathe"><i></i><i></i><button id="relax" disabled>Relax</button></div>
   </div>
 </main>
 
@@ -35,8 +30,8 @@
     <p id="apSub"></p>
   </div>
   <div class="switch" role="group" aria-label="Free or paid">
-    <button data-f="free" class="on"><strong>Free</strong><small id="nFree"></small></button>
-    <button data-f="paid"><strong>Paid</strong><small id="nPaid"></small></button>
+    <button data-f="free" class="on">Free</button>
+    <button data-f="paid">Paid</button>
   </div>
   <div id="list"></div>
   <button id="demo">Try the 3D guide (demo terminal)</button>
