@@ -177,7 +177,12 @@ function startGps() {
   S.previewing = false; let first = true;
   watchId = navigator.geolocation.watchPosition(({ coords }) => {
     const p = S.project(coords.longitude, coords.latitude);
-    if (Math.hypot(p.x, p.z) > 4000 || !S.target) { $('gNote').textContent = 'You are not at this airport, so GPS cannot follow you here. Try Preview walk.'; return stopGps(); }
+    const away = Math.hypot(p.x, p.z);
+    if (away > 4000) {
+      $('gNote').textContent = `Your phone places you ${(away / 1000).toFixed(1)} km from this airport (accurate to about ${Math.round(coords.accuracy)} m). GPS follow works at the airport. Try Preview walk. If you are there, switch on precise location.`;
+      return stopGps();
+    }
+    if (!S.target) { $('gNote').textContent = `This spot is not pinned on the map yet, so there is no route. Follow airport signs: ${S.spot.where}`; return stopGps(); }
     if (first) { plan(p, S.level); first = false; }
     const s = snap(p);
     if (s.d > 40 && coords.accuracy < 30) plan(p, S.level); else place(s.along, s.d > 20);
