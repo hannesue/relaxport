@@ -20,3 +20,14 @@ Add to your phone's home screen to use it like an app.
 
 ## Data and libraries
 Airports: OurAirports (public domain). Map: OpenFreeMap, © OpenStreetMap contributors. MapLibre GL, three.js.
+
+## iPhone app
+On a Mac with Xcode and Node 22+:
+
+    git clone https://github.com/hannesue/relaxport && cd relaxport
+    npm ci
+    npm run ios
+
+In Xcode: select the App target, open Signing & Capabilities, pick your Team, plug in the iPhone and press Run.
+With a free Apple account the app stops opening after 7 days; run it again. The $99/year Apple Developer Program adds TestFlight.
+After changing web files, run `npm run ios` again.

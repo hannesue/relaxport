@@ -19,10 +19,15 @@ try {
   map.on('error', () => { // street map unreachable: plain background
     if (ready || plain) return;
     plain = true;
-    map.setStyle({ version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#ebe6de' } }] });
+    map.setStyle({ version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#ece7df' } }] });
   });
   map.on('load', () => {
     ready = true;
+    // Tint the street map to match the app
+    for (const l of map.getStyle().layers) {
+      if (l.type === 'background') map.setPaintProperty(l.id, 'background-color', '#f7f4ef');
+      else if (l.type === 'fill' && /water/.test(l.id)) map.setPaintProperty(l.id, 'fill-color', '#cdd6e3');
+    }
     map.addSource('ap', { type: 'geojson', data: { type: 'FeatureCollection', features: airports.map(a => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [a[5], a[4]] }, properties: { code: a[0] } })) } });
     map.addLayer({ id: 'ap', type: 'circle', source: 'ap', paint: { 'circle-radius': 5, 'circle-color': '#1e2a52', 'circle-opacity': .35, 'circle-stroke-width': 1.5, 'circle-stroke-color': '#fff' } });
     map.on('click', 'ap', e => { picked = true; select(e.features[0].properties.code); });

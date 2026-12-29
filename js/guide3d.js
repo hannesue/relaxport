@@ -65,9 +65,9 @@ function buildScene(elements) {
         for (const level of base ? [0] : levelsOf(t)) {
           const geo = new THREE.ExtrudeGeometry(shape, { depth: base ? .4 : 2.2, bevelEnabled: false });
           geo.rotateX(-Math.PI / 2);
-          const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: base ? 0x1d2748 : 0x3b4a80, transparent: true, opacity: base ? .6 : .38 }));
+          const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: base ? 0x27345f : 0x46548a, transparent: true, opacity: base ? .6 : .38 }));
           if (base) mesh.position.y = -1;
-          mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x6f86d6, transparent: true, opacity: .5 })));
+          mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x8d99c4, transparent: true, opacity: .5 })));
           floor(level).add(mesh);
           if (t.name && !base && S.demo) {
             const c = pts.slice(0, -1).reduce((a, p) => ({ x: a.x + p.x / (pts.length - 1), z: a.z + p.z / (pts.length - 1) }), { x: 0, z: 0 });
@@ -79,19 +79,19 @@ function buildScene(elements) {
         const stairs = t.highway === 'steps', lv = levelsOf(t);
         const lo = Math.min(...lv), hi = Math.max(...lv), [a, b] = t.incline === 'down' ? [hi, lo] : [lo, hi];
         const v = pts.map((p, i) => new THREE.Vector3(p.x, (stairs ? (b - a) * i / (pts.length - 1) : 0) * FLOOR + .2, p.z));
-        floor(stairs ? a : lv[0]).add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(v), new THREE.LineBasicMaterial({ color: stairs ? 0xa78bfa : 0x46578f })));
+        floor(stairs ? a : lv[0]).add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(v), new THREE.LineBasicMaterial({ color: stairs ? 0xf7f4ef : 0x46578f })));
       }
     } else if (e.type === 'node' && t.aeroway === 'gate' && t.ref) {
-      const p = S.project(e.lon, e.lat), l = label('Gate ' + t.ref, '#c4b5fd');
+      const p = S.project(e.lon, e.lat), l = label('Gate ' + t.ref, '#cfd3e6');
       l.position.set(p.x, 5, p.z); l.scale.multiplyScalar(.7); floor(levelsOf(t)[0]).add(l);
     }
   }
   if (!S.floors.size) floor(0);
   S.walker = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ color: 0x5eead4, emissive: 0x2aa892 });
+  const mat = new THREE.MeshStandardMaterial({ color: 0xf4b393, emissive: 0xa8684a });
   const cone = new THREE.Mesh(new THREE.ConeGeometry(2, 4, 24), mat); cone.rotation.x = Math.PI; cone.position.y = 2.6;
   const head = new THREE.Mesh(new THREE.SphereGeometry(1.6, 24, 16), mat); head.position.y = 5.8;
-  S.ring = new THREE.Mesh(new THREE.RingGeometry(2.4, 3, 40), new THREE.MeshBasicMaterial({ color: 0x5eead4, transparent: true, side: THREE.DoubleSide }));
+  S.ring = new THREE.Mesh(new THREE.RingGeometry(2.4, 3, 40), new THREE.MeshBasicMaterial({ color: 0xf4b393, transparent: true, side: THREE.DoubleSide }));
   S.ring.rotation.x = -Math.PI / 2; S.ring.position.y = .5;
   S.walker.add(cone, head, S.ring); scene.add(S.walker);
   S.routeGroup = new THREE.Group(); scene.add(S.routeGroup);
@@ -150,10 +150,10 @@ function plan(from, level) {
   for (let i = 1; i < S.points.length; i++) S.cum.push(S.cum[i - 1] + S.points[i - 1].distanceTo(S.points[i]));
   const curve = new THREE.CurvePath();
   for (let i = 1; i < S.points.length; i++) curve.add(new THREE.LineCurve3(S.points[i - 1].clone().setY(S.points[i - 1].y + 1.2), S.points[i].clone().setY(S.points[i].y + 1.2)));
-  S.routeGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 400, .8, 8), new THREE.MeshBasicMaterial({ color: 0x5eead4 })));
+  S.routeGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 400, .8, 8), new THREE.MeshBasicMaterial({ color: 0xf4b393 })));
   S.arrows = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(1.3, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })); S.routeGroup.add(m); return m; });
   S.curve = curve;
-  const pin = label(S.spot.n, '#5eead4'); pin.position.copy(S.points.at(-1)).y += 10; S.routeGroup.add(pin);
+  const pin = label(S.spot.n, '#f4b393'); pin.position.copy(S.points.at(-1)).y += 10; S.routeGroup.add(pin);
   S.done = 0; S.previewing = false;
   place(0);
 }
