@@ -182,7 +182,14 @@ function startGps() {
       $('gNote').textContent = `Your phone places you ${(away / 1000).toFixed(1)} km from this airport (accurate to about ${Math.round(coords.accuracy)} m). GPS follow works at the airport. Try Preview walk. If you are there, switch on precise location.`;
       return stopGps();
     }
-    if (!S.target) { $('gNote').textContent = `This spot is not pinned on the map yet, so there is no route. Follow airport signs: ${S.spot.where}`; return stopGps(); }
+    if (!S.walker) return; // terminal map still loading
+    if (!S.target) {
+      S.walker.position.set(p.x, S.level * FLOOR, p.z);
+      if (first) { controls.target.copy(S.walker.position); camera.position.set(p.x - 60, S.level * FLOOR + 90, p.z + 100); first = false; }
+      $('gStep').textContent = 'Showing where you are';
+      $('gNote').textContent = `This spot has no map pin yet, so there is no route. Follow airport signs: ${S.spot.where}`;
+      return;
+    }
     if (first) { plan(p, S.level); first = false; }
     const s = snap(p);
     if (s.d > 40 && coords.accuracy < 30) plan(p, S.level); else place(s.along, s.d > 20);
