@@ -36,7 +36,13 @@ function setup() {
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1), camera);
     const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -S.level * FLOOR), new THREE.Vector3());
-    if (hit) { stopGps(); plan(hit, S.level); }
+    if (!hit) return;
+    if (S.target) { stopGps(); plan(hit, S.level); return; }
+    // First tap on an unpinned spot sets where it is, remembered on this phone
+    S.target = { p: { x: hit.x, z: hit.z }, level: S.level, exact: 'the pin you set', mine: true };
+    try { localStorage.setItem(S.pinKey, JSON.stringify(S.target)); } catch { /* not remembered */ }
+    $('repin').hidden = false;
+    plan(S.me || S.start(S.target.p), S.level);
   });
 }
 
@@ -97,6 +103,18 @@ function findTarget(elements, spot) {
   if (spot.lat != null) hit = { lat: spot.lat, lon: spot.lon, tags: { level: spot.level }, exact: 'the place itself' };
   if (!hit && spot.osm) { const re = new RegExp(spot.osm, 'i'); hit = elements.find(e => re.test(e.tags?.name || '')); if (hit) hit = { ...at(hit), tags: hit.tags, exact: 'the place itself' }; }
   if (!hit && spot.gate) { const g = elements.find(e => e.tags?.aeroway === 'gate' && e.tags.ref?.replace(/\s/g, '').toUpperCase() === spot.gate); if (g) hit = { ...at(g), tags: g.tags, exact: 'Gate ' + spot.gate + ', right by it' }; }
+  if (!hit && spot.gate) {
+    // The exact gate is not mapped: use the closest gate number on the same pier
+    const [, pier, num] = spot.gate.match(/^([A-Z]*)(\d+)$/) || [];
+    let best = 4;
+    for (const e of elements) {
+      if (e.tags?.aeroway !== 'gate') continue;
+      for (const ref of String(e.tags.ref || '').toUpperCase().replace(/\s/g, '').split(/[;,/]/)) {
+        const m = ref.match(/^([A-Z]*)(\d+)$/);
+        if (m && m[1] === pier && Math.abs(m[2] - num) < best) { best = Math.abs(m[2] - num); hit = { ...at(e), tags: e.tags, exact: `Gate ${ref}, close to Gate ${spot.gate} (approximate)` }; }
+      }
+    }
+  }
   return hit && { p: S.project(hit.lon, hit.lat), level: levelsOf(hit.tags)[0], exact: hit.exact };
 }
 
@@ -183,11 +201,12 @@ function startGps() {
       return stopGps();
     }
     if (!S.walker) return; // terminal map still loading
+    S.me = p;
     if (!S.target) {
       S.walker.position.set(p.x, S.level * FLOOR, p.z);
       if (first) { controls.target.copy(S.walker.position); camera.position.set(p.x - 60, S.level * FLOOR + 90, p.z + 100); first = false; }
       $('gStep').textContent = 'Showing where you are';
-      $('gNote').textContent = `This spot has no map pin yet, so there is no route. Follow airport signs: ${S.spot.where}`;
+      $('gNote').textContent = `No map pin yet. Tap the floor where this spot is to get a route: ${S.spot.where}`;
       return;
     }
     if (first) { plan(p, S.level); first = false; }
@@ -228,7 +247,9 @@ export async function openGuide(airport, spot, here, demo = false) {
   const mine = S = { spot, demo, level: 0, project: projector([airport[5], airport[4]]) };
   $('close').onclick = closeGuide; $('follow').onclick = startGps;
   $('follow').hidden = demo;
-  $('preview').onclick = () => { if (!mine.points) return; stopGps(); if (mine.done >= mine.cum.at(-1) - 1) mine.done = 0; mine.previewing = true; };
+  $('repin').hidden = true;
+  $('repin').onclick = () => { try { localStorage.removeItem(mine.pinKey); } catch { /* nothing saved */ } stopGps(); openGuide(airport, spot, here, demo); };
+  $('preview').onclick = () => { if (!mine.points) { $('gNote').textContent = `No route yet. Tap the floor where this spot is first: ${spot.where}`; return; } stopGps(); if (mine.done >= mine.cum.at(-1) - 1) mine.done = 0; mine.previewing = true; };
   renderer.clear();
   let elements;
   try {
@@ -239,26 +260,37 @@ export async function openGuide(airport, spot, here, demo = false) {
   if (S !== mine) return;
   buildScene(elements);
   S.nodes = buildGraph(elements, S.project);
-  S.target = findTarget(elements, spot);
+  S.pinKey = `pin:${airport[0]}:${spot.n}`;
+  let saved = null;
+  try { saved = !demo && JSON.parse(localStorage.getItem(S.pinKey)); } catch { /* no saved pin */ }
+  S.target = saved || findTarget(elements, spot);
+  $('repin').hidden = !saved;
   const indoor = [...S.nodes.values()];
   const t = S.target?.p || indoor[0] || { x: 0, z: 0 };
   showLevel(S.target && S.floors.has(S.target.level) ? S.target.level : 0);
   controls.target.set(t.x, 0, t.z); camera.position.set(t.x - 90, 130, t.z + 160);
   raf = requestAnimationFrame(frame);
-  if (!S.target) { $('gStep').textContent = 'This place is not mapped yet'; $('gNote').textContent = `Follow airport signs: ${spot.where}`; return; }
-
-  // Start point: the user if they are at the airport, else the far end of the mapped paths
-  let from, level = 0;
   const me = here && S.project(here[0], here[1]);
-  if (demo) from = S.project(elements[0].geometry[0].lon, elements[0].geometry[0].lat);
-  else if (me && Math.hypot(me.x, me.z) < 2500) from = me;
-  else {
-    const near = indoor.filter(n => n.level === 0 && Math.hypot(n.x - t.x, n.z - t.z) < 300);
-    from = near.sort((a, b) => Math.hypot(b.x - t.x, b.z - t.z) - Math.hypot(a.x - t.x, a.z - t.z))[0] || { x: t.x - 120, z: t.z + 60 };
+  const atAirport = me && Math.hypot(me.x, me.z) < 2500;
+  // Start point: the user if they are at the airport, else the far end of the mapped paths
+  S.start = to => {
+    if (demo) return S.project(elements[0].geometry[0].lon, elements[0].geometry[0].lat);
+    if (atAirport) return me;
+    const near = indoor.filter(n => n.level === 0 && Math.hypot(n.x - to.x, n.z - to.z) < 300);
+    return near.sort((a, b) => Math.hypot(b.x - to.x, b.z - to.z) - Math.hypot(a.x - to.x, a.z - to.z))[0] || { x: to.x - 120, z: to.z + 60 };
+  };
+  if (!S.target) {
+    const c = atAirport ? me : t;
+    S.walker.position.set(c.x, 0, c.z); S.walker.visible = true;
+    controls.target.set(c.x, 0, c.z); camera.position.set(c.x - 90, 130, c.z + 160);
+    $('gStep').textContent = 'Tap the floor where this spot is';
+    $('gNote').textContent = `It is not on the map yet: ${spot.where}. Your tap sets the pin and draws the route.`;
+    return;
   }
+  const level = 0, from = S.start(t);
   showLevel(level); plan(from, level);
   controls.target.copy(S.walker.position).lerp(S.points.at(-1), .5);
   const span = Math.max(90, Math.min(500, S.points[0].distanceTo(S.points.at(-1)) * 1.3));
   camera.position.copy(controls.target).add(new THREE.Vector3(-span * .35, span * .85, span * .8));
-  if (!demo && !(me && Math.hypot(me.x, me.z) < 2500)) $('gNote').textContent += ' Starting point is an example: tap the floor to set yours.';
+  if (!demo && !atAirport) $('gNote').textContent += ' Starting point is an example: tap the floor to set yours.';
 }
