@@ -1,4 +1,4 @@
-# Relaxport
+# Nook
 Find places to relax at airports, free or paid, and get guided there.
 
 ## Run it
