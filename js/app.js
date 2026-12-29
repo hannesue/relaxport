@@ -4,37 +4,104 @@ import { openGuide } from './guide3d.js';
 const $ = id => document.getElementById(id);
 const [airports, data] = await Promise.all(['data/airports.json', 'data/spots.json'].map(u => fetch(u).then(r => r.json())));
 const byCode = new Map(airports.map(a => [a[0], a])); // [code,name,city,country,lat,lon,large]
-let current = null, here = null, filter = 'free', osm = {}, map = null;
+const countries = new Intl.DisplayNames(['en'], { type: 'region' });
+let current = null, here = null, filter = 'free', osm = {}, map = null, pin, you, picked = false;
 
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const distance = a => here ? km(here, [a[5], a[4]]) : null;
+const far = d => `${d < 10 ? d.toFixed(1) : Math.round(d)} km away`;
+
+/* ---------- Map ---------- */
 try {
-  map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty', center: [8, 50], zoom: 3.5, attributionControl: { compact: true } });
+  map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/positron', center: [8, 50], zoom: 3.5, attributionControl: false });
+  map.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-right');
   let ready = false, plain = false;
-  map.on('error', () => { // street map unreachable: keep the airport dots on a plain background
+  map.on('error', () => { // street map unreachable: plain background
     if (ready || plain) return;
     plain = true;
-    map.setStyle({ version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#1a2347' } }] });
+    map.setStyle({ version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#ebe6de' } }] });
   });
   map.on('load', () => {
     ready = true;
-    map.addSource('ap', { type: 'geojson', data: { type: 'FeatureCollection', features: airports.map(a => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [a[5], a[4]] }, properties: { code: a[0], large: a[6], curated: data.airports[a[0]] ? 1 : 0 } })) } });
-    map.addLayer({ id: 'ap', type: 'circle', source: 'ap', filter: ['any', ['>=', ['zoom'], 5], ['==', ['get', 'large'], 1], ['==', ['get', 'curated'], 1]],
-      paint: { 'circle-radius': ['case', ['==', ['get', 'curated'], 1], 8, 4.5], 'circle-color': ['case', ['==', ['get', 'curated'], 1], '#14b8a6', '#6366f1'], 'circle-stroke-width': 2, 'circle-stroke-color': '#fff' } });
-    map.on('click', 'ap', e => select(e.features[0].properties.code));
-    if (current) fly(current);
+    map.addSource('ap', { type: 'geojson', data: { type: 'FeatureCollection', features: airports.map(a => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [a[5], a[4]] }, properties: { code: a[0] } })) } });
+    map.addLayer({ id: 'ap', type: 'circle', source: 'ap', paint: { 'circle-radius': 5, 'circle-color': '#1e2a52', 'circle-opacity': .35, 'circle-stroke-width': 1.5, 'circle-stroke-color': '#fff' } });
+    map.on('click', 'ap', e => { picked = true; select(e.features[0].properties.code); });
+    if (current) fly();
   });
-} catch (e) { $('map').textContent = 'The map could not start on this device. Search still works.'; }
+} catch { /* no WebGL: the rest of the app still works */ }
 
-const fly = a => map?.flyTo({ center: [a[5], a[4]], zoom: 11, padding: { bottom: innerHeight * .4 } });
-const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+function fly() {
+  if (!map || !current) return;
+  const at = [current[5], current[4]];
+  if (!pin) { const el = document.createElement('div'); el.className = 'pulse'; pin = new maplibregl.Marker({ element: el }); }
+  pin.setLngLat(at).addTo(map);
+  map.flyTo({ center: at, zoom: 11.2, padding: { top: 90, bottom: 230, left: 0, right: 0 } });
+}
 
-function select(code, move = true) {
+/* ---------- Home ---------- */
+function select(code) {
   current = byCode.get(code);
-  $('apName').textContent = `${current[1]} (${code})`;
-  const d = here ? km(here, [current[5], current[4]]) : null;
-  $('apSub').textContent = `${current[2]}, ${current[3]}` + (d != null ? ` · ${d < 10 ? d.toFixed(1) : Math.round(d)} km from you` : '');
-  if (move) fly(current);
+  const d = distance(current);
+  $('hCode').textContent = code;
+  $('hName').textContent = current[1];
+  $('hSub').textContent = d == null ? current[2] : d < 5 ? 'You are here' : far(d);
+  $('relax').disabled = false;
+  fly();
+}
+
+const nearestList = n => airports.map(a => [distance(a), a]).sort((x, y) => x[0] - y[0]).slice(0, n).map(x => x[1]);
+
+function locate(manual) {
+  if (manual === true) picked = false;
+  const fallback = () => { if (!current) { select('DUB'); $('hSub').textContent = 'Location off, showing Dublin'; } };
+  if (!navigator.geolocation) return fallback();
+  navigator.geolocation.getCurrentPosition(({ coords }) => {
+    here = [coords.longitude, coords.latitude];
+    if (map) {
+      if (!you) { const el = document.createElement('div'); el.className = 'you'; you = new maplibregl.Marker({ element: el }); }
+      you.setLngLat(here).addTo(map);
+    }
+    select(picked && current ? current[0] : nearestList(1)[0][0]);
+  }, fallback, { enableHighAccuracy: true, timeout: 10000 });
+}
+
+/* ---------- Airport picker ---------- */
+function list(items, label) {
+  $('pLabel').textContent = label;
+  $('results').replaceChildren(...items.map(a => {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="code">${a[0]}</span><span class="who"><strong>${esc(a[1])}</strong><small>${esc(a[2])}${distance(a) == null ? '' : ' · ' + far(distance(a))}</small></span>`;
+    li.onclick = () => { picked = true; $('picker').hidden = true; select(a[0]); };
+    return li;
+  }));
+}
+const suggestions = () => here ? list(nearestList(6), 'Near you') : list(Object.keys(data.airports).map(c => byCode.get(c)), 'With hand-picked spots');
+$('change').onclick = () => { $('search').value = ''; suggestions(); $('picker').hidden = false; };
+$('pclose').onclick = () => $('picker').hidden = true;
+$('search').oninput = e => {
+  const q = e.target.value.trim().toLowerCase();
+  if (q.length < 2) return suggestions();
+  const hits = airports.filter(a => `${a[0]} ${a[1]} ${a[2]}`.toLowerCase().includes(q))
+    .sort((a, b) => (b[0].toLowerCase() === q) - (a[0].toLowerCase() === q) || b[6] - a[6]).slice(0, 12);
+  list(hits, hits.length ? 'Results' : 'No airport found');
+};
+
+/* ---------- Relax page ---------- */
+const spotsFor = () => data.airports[current[0]] || osm[current[0]];
+
+function show() {
+  const relaxing = location.hash === '#relax' && current;
+  $('home').hidden = !!relaxing; $('relaxView').hidden = !relaxing;
+  if (!relaxing) { map?.resize(); return; }
+  const d = distance(current);
+  $('apWhere').textContent = d != null && d < 5 ? 'You are at' : 'Relaxing at';
+  $('apName').textContent = current[1];
+  $('apSub').textContent = `${current[0]} · ${current[2]}, ${countries.of(current[3])}` + (d != null && d >= 5 ? ` · ${far(d)}` : '');
+  const all = spotsFor();
+  if (Array.isArray(all) && !all.some(s => s.t === filter) && all.length) filter = all[0].t;
   render();
-  if (!data.airports[code] && !osm[code]) loadOsm(current);
+  scrollTo(0, 0);
+  if (!all) loadOsm(current);
 }
 
 async function loadOsm(a) {
@@ -52,50 +119,33 @@ async function loadOsm(a) {
 }
 
 function render() {
-  if (!current) return;
-  const all = data.airports[current[0]] || osm[current[0]], list = $('list');
-  if (all === 'loading') return list.innerHTML = '<p class="meta">Searching OpenStreetMap…</p>';
-  if (all === 'error') { delete osm[current[0]]; return list.innerHTML = '<p class="meta">Could not reach the map data. Tap the airport again to retry.</p>'; }
+  const all = spotsFor(), box = $('list'), ok = Array.isArray(all);
+  document.querySelectorAll('.switch button').forEach(b => b.classList.toggle('on', b.dataset.f === filter));
+  for (const [id, f] of [['nFree', 'free'], ['nPaid', 'paid']]) {
+    const n = ok ? all.filter(s => s.t === f).length : null;
+    $(id).textContent = n == null ? '…' : n === 1 ? '1 spot' : `${n} spots`;
+  }
+  const empty = text => box.innerHTML = `<p class="empty">${text}</p>`;
+  if (all === 'loading') return empty('Looking for calm corners…');
+  if (all === 'error') { delete osm[current[0]]; return empty('Could not reach the map data. Go home and tap Relax to retry.'); }
   const spots = (all || []).filter(s => s.t === filter);
-  if (!spots.length) return list.innerHTML = `<p class="meta">No ${filter} spot found here yet. Try the other side of the switch.</p>`;
-  list.replaceChildren(...spots.map((s, i) => {
+  if (!spots.length) return empty(`No ${filter} spot found here yet.`);
+  box.replaceChildren(...spots.map(s => {
     const el = document.createElement('article'); el.className = 'spot';
-    el.innerHTML = `${s.price ? `<span class="price">${esc(s.price)}</span>` : ''}<h2>${i + 1}. ${esc(s.n)}</h2><div class="meta">${esc([s.term, s.zone, s.where].filter(Boolean).join(' · '))}</div><p>${esc(s.review)}</p><div class="row"><button class="go">Guide me</button><a href="${esc(s.src)}" target="_blank" rel="noopener">Source</a></div>`;
+    el.innerHTML = `<div class="top"><div class="tags">${[s.term, s.zone].filter(Boolean).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div><span class="price">${esc(s.price || (s.t === 'free' ? 'Free' : ''))}</span></div>
+      <h2>${esc(s.n)}</h2><div class="where">${esc(s.where)}</div><p>${esc(s.review)}</p>
+      <div class="act"><button class="go">Guide me</button><a href="${esc(s.src)}" target="_blank" rel="noopener">Source</a></div>`;
     el.querySelector('.go').onclick = () => openGuide(current, s, here);
     return el;
   }));
 }
 
-document.querySelectorAll('.switch button').forEach(b => b.onclick = () => {
-  filter = b.dataset.f;
-  document.querySelectorAll('.switch button').forEach(x => x.classList.toggle('on', x === b));
-  render();
-});
-
-$('search').oninput = e => {
-  const q = e.target.value.trim().toLowerCase();
-  const hits = q.length < 2 ? [] : airports.filter(a => `${a[0]} ${a[1]} ${a[2]}`.toLowerCase().includes(q))
-    .sort((a, b) => (b[0].toLowerCase() === q) - (a[0].toLowerCase() === q) || b[6] - a[6]).slice(0, 6);
-  $('results').replaceChildren(...hits.map(a => {
-    const li = document.createElement('li'); li.textContent = `${a[0]} · ${a[1]}`;
-    li.onclick = () => { $('results').replaceChildren(); $('search').value = ''; select(a[0]); };
-    return li;
-  }));
-};
-
-let marker;
-function locate() {
-  if (!navigator.geolocation) return fallback();
-  navigator.geolocation.getCurrentPosition(({ coords }) => {
-    here = [coords.longitude, coords.latitude];
-    if (map) { marker ||= new maplibregl.Marker({ color: '#f43f5e' }); marker.setLngLat(here).addTo(map); }
-    const near = airports.map(a => [km(here, [a[5], a[4]]), a]).sort((x, y) => x[0] - y[0])[0][1];
-    select(near[0]);
-  }, fallback, { enableHighAccuracy: true, timeout: 10000 });
-}
-function fallback() { if (!current) { select('DUB'); $('apSub').textContent += ' · location off, showing Dublin'; } }
-$('locate').onclick = locate;
-$('grab').onclick = () => $('sheet').classList.toggle('big');
-$('demo').onclick = () => openGuide(current || byCode.get('DUB'), { n: 'Quiet lounge (demo)', gate: 'A1', where: 'Demo terminal' }, null, true);
+document.querySelectorAll('.switch button').forEach(b => b.onclick = () => { filter = b.dataset.f; render(); });
+$('relax').onclick = () => { location.hash = 'relax'; };
+$('back').onclick = () => { history.replaceState(null, '', location.pathname); show(); };
+addEventListener('hashchange', show);
+$('locate').onclick = () => locate(true);
+$('demo').onclick = () => openGuide(current, { n: 'Quiet lounge (demo)', gate: 'A1', where: 'Demo terminal' }, null, true);
+history.replaceState(null, '', location.pathname);
 locate();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
