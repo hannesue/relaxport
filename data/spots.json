@@ -1,0 +1,59 @@
+{
+"checked":"2026-12-29",
+"airports":{
+"DUB":[
+{"n":"Gate 202 padded benches","t":"free","term":"T1","zone":"airside","where":"Outside Cuan Cafe, near Gates 202–204","review":"Armrest-free padded benches and charging; quieter late at night, with some announcements.","src":"https://www.sleepinginairports.net/sleep-guide/sleeping-in-dublin-airport.htm","gate":"202"},
+{"n":"Arrivals seats by Spar","t":"free","term":"T2","zone":"landside","where":"Arrivals, near the Spar shop","review":"Rows of three without armrests, dimmer than T1. Can be cold; wakes up around 5am.","src":"https://www.sleepinginairports.net/sleep-guide/sleeping-in-dublin-airport.htm","osm":"spar"},
+{"n":"Sofas behind Starbucks","t":"free","term":"T1","zone":"landside","where":"Arrivals, behind Starbucks","review":"Softer sofas, but limited and often taken. Security checks now and then.","src":"https://www.sleepinginairports.net/sleep-guide/sleeping-in-dublin-airport.htm","osm":"starbucks"},
+{"n":"The Martello Lounge","t":"paid","term":"Between T1 and T2","zone":"check when booking","where":"Between Terminals 1 and 2","review":"Official description: quiet booths, runway views, showers. 2 hour maximum, open 04:00–20:30. No independent review checked.","price":"from €39 online","src":"https://www.dublinairport.com/enhance-your-journey/lounges/the-martello-lounge","osm":"martello"}
+],
+"FRA":[
+{"n":"Leisure Zone, Gate A26","t":"free","term":"T1","zone":"airside","where":"Near Gate A26 (more at A54, B25, B43, Z11)","review":"Lounge-style seats for resting between flights. Reviews call comfort mixed and some areas bright.","src":"https://www.sleepinginairports.net/guides/frankfurt-airport-guide.htm","gate":"A26"},
+{"n":"Silent Chairs, Gate A58","t":"free","term":"T1","zone":"airside","where":"Near Gate A58 (also B23, Z58)","review":"A quieter seat, but it does not recline.","src":"https://www.sleepinginairports.net/guides/frankfurt-airport-guide.htm","gate":"A58"},
+{"n":"NapCabs sleep cabins","t":"paid","term":"T1 and T3","zone":"airside","where":"T1 Concourses A and B; T3 Areas H and J, Level 3","review":"Private cabin, 3 hour minimum.","price":"from €124 for 3 h","src":"https://www.sleepinginairports.net/guides/frankfurt-airport-guide.htm","osm":"napcab"},
+{"n":"LuxxLounge","t":"paid","term":"T1","zone":"landside","where":"Level 3, between Areas B and C","review":"Seating lounge, no sleep facilities.","price":"€39 for 3 h","src":"https://www.sleepinginairports.net/guides/frankfurt-airport-guide.htm","osm":"luxx"}
+],
+"AMS":[
+{"n":"Quiet corners, Gate D87","t":"free","term":"Pier D","zone":"airside","where":"Around Gate D87","review":"Quiet corners. The guide says the old recliner zones seem to be gone, so expect informal seating.","src":"https://sleepinginairports.net/guides/amsterdam-airport-guide.htm","gate":"D87"},
+{"n":"Holland Boulevard","t":"free","term":"Between piers E and F","zone":"airside","where":"Holland Boulevard","review":"Relaxation areas; recent reports on recliners conflict.","src":"https://sleepinginairports.net/guides/amsterdam-airport-guide.htm","osm":"holland boulevard"},
+{"n":"YOTELAIR day room","t":"paid","term":"Lounge 2","zone":"airside","where":"Near Pier D","review":"Private room in 4 hour blocks.","price":"from €55","src":"https://sleepinginairports.net/guides/amsterdam-airport-guide.htm","osm":"yotel"},
+{"n":"GoSleep pod (XpresSpa)","t":"paid","term":"Lounge 2","zone":"airside","where":"Upper level toward D–H, 07:00–21:00","review":"Short naps in a pod.","price":"€38 for 1 h","src":"https://sleepinginairports.net/guides/amsterdam-airport-guide.htm","osm":"xpresspa|gosleep"}
+],
+"LHR":[
+{"n":"T5 Quiet Area","t":"free","term":"T5","zone":"airside","where":"Behind the Dior make-up counter, next to Gate A11","review":"A traveller reports about 40 lounge seats with power. Rated among the best free options at Heathrow.","src":"https://www.sleepinginairports.net/sleep-guide/sleeping-in-london-heathrow-airport.htm","gate":"A11"},
+{"n":"Aerotel","t":"paid","term":"T3","zone":"landside","where":"Inside T3 Arrivals, short walk to T2","review":"Sleep rooms in flexible blocks; can book out early in the morning.","price":"about £55 for 4 h","src":"https://heathrowairport-info.co.uk/sleeping","osm":"aerotel"}
+],
+"BER":[
+{"n":"Near the Room of Silence","t":"free","term":"T1","zone":"landside","where":"Terminal 1, near the Room of Silence","review":"Listed as a landside sleeping spot. Reviews say comfortable free places to stretch out are hard to find.","src":"https://www.sleepinginairports.net/sleep-guide/sleeping-in-berlin-brandenburg-airport.htm","osm":"silence|stille"},
+{"n":"BER Lounge Tempelhof","t":"paid","term":"T1","zone":"airside","where":"Near Gate A20","review":"Relaxation area, showers, apron views. Closes overnight.","src":"https://www.sleepinginairports.net/lounge/berlin-brandenburg-airport/ber-lounge-tempelhof.htm","gate":"A20"},
+{"n":"BER Lounge Tegel","t":"paid","term":"T1","zone":"airside (Schengen)","where":"Opposite Gate B17","review":"Quiet area and showers. Closes overnight.","price":"€48","src":"https://www.sleepinginairports.net/lounge/berlin-brandenburg-airport/ber-lounge-tegel.htm","gate":"B17"},
+{"n":"napcabs","t":"paid","term":"T1","zone":"landside","where":"Level U1, by the train station","review":"Soundproof cabins booked by the hour, open around the clock.","src":"https://www.sleepinginairports.net/guides/berlin-brandenburg-airport-guide.htm","osm":"napcab"}
+],
+"MUC":[
+{"n":"T2 relaxation area","t":"free","term":"T2","zone":"airside","where":"Relaxation area in Terminal 2","review":"Free and open around the clock.","src":"https://airadvisor.com/en/best-eu-airports-for-sleeping","osm":"relax|ruhe"},
+{"n":"napcabs, Gate H32","t":"paid","term":"T2","zone":"airside","where":"Near Gate H32 (also T1, B gates)","review":"Pods right between the gates, good for a connection nap.","src":"https://www.mrplaneguy.com/post/napcabs-munich-airport-review","gate":"H32"}
+],
+"TLL":[
+{"n":"Tallinn Airport LHV Lounge","t":"paid","term":"Main terminal, 2nd floor","zone":"airside (Schengen)","where":"After security turn left, go up, near Gate N1","review":"4.5 from 1,000+ Priority Pass reviews. One review mentions a sleeping pod and massage chair. 04:30–22:00.","price":"about €38","src":"https://www.prioritypass.com/lounges/estonia/tallinn-lennart-meri-tallinn/tll-tallinn-airport-lhv-lounge","gate":"N1"}
+],
+"RIX":[
+{"n":"Primeclass Business Lounge","t":"paid","term":"Terminal E","zone":"airside","where":"Upstairs, by stairs or lift","review":"Reviewer found it surprisingly large; guides mention showers.","src":"https://onemileatatime.com/riga-airport-lounge-review/","osm":"primeclass"}
+],
+"SIN":[
+{"n":"Sanctuary snooze lounge","t":"free","term":"T2","zone":"airside","where":"Level 2, opposite Gate E5","review":"Free, first come first served. Travellers rate Changi very highly but say it gets cold.","src":"https://www.sleepinginairports.net/guides/singapore-changi-airport-guide.htm","gate":"E5"},
+{"n":"Oasis snooze lounge","t":"free","term":"T2","zone":"airside","where":"Level 2, opposite Gate E11","review":"Free recliners.","src":"https://www.sleepinginairports.net/guides/singapore-changi-airport-guide.htm","gate":"E11"},
+{"n":"Ambassador Transit Lounge","t":"paid","term":"T2","zone":"airside","where":"Level 3, Departure Transit Hall","review":"Private nap suite, 6 hour minimum.","price":"from S$120","src":"https://www.sleepinginairports.net/guides/singapore-changi-airport-guide.htm","osm":"ambassador"}
+],
+"SFO":[
+{"n":"Yoga Room, Terminal 1","t":"free","term":"T1","zone":"airside","where":"Near Gate C2","review":"Calm room for stretching, with a quiet area nearby. 04:00–23:00.","src":"https://www.axios.com/local/san-francisco/2025/09/26/sfo-airport-hidden-gems-travel-amenities","gate":"C2"},
+{"n":"Berman Reflection Room","t":"free","term":"International","zone":"landside","where":"International Terminal Main Hall","review":"Quiet place to sit; not meant for sleeping or devices.","src":"https://www.chase.com/personal/credit-cards/education/basics/a-guide-to-san-francisco-airport","osm":"reflection"},
+{"n":"Freshen Up","t":"paid","term":"International, G side","zone":"landside","where":"By the G security checkpoint, turn right, about 50 m","review":"Hourly nap rooms and showers.","src":"https://next.loungebuddy.com/SFO/freshen-up-international-terminal-g-2erOjyF1sB","osm":"freshen"}
+],
+"MEX":[
+{"n":"Lounge 19","t":"paid","term":"T1","zone":"airside","where":"Terminal 1","review":"Described as small and calm. Open 24/7, 3 hour maximum.","src":"https://prioritypass.com/airport-guides/mexico-city-benito-juarez-international/terminal-1","osm":"lounge 19"},
+{"n":"VIPort Lounge","t":"paid","term":"T1","zone":"airside","where":"Past security at entrance J, next to Gate 31","review":"Has a quiet area.","src":"https://prioritypass.com/airport-guides/mexico-city-benito-juarez-international","gate":"31"}
+],
+"CUN":[
+{"n":"VIP Lounge by Mera","t":"paid","term":"Check your terminal","zone":"airside","where":"Near Gates C16–C17 (international)","review":"Lounges here can fill around the midday departures to the US and Canada.","price":"from about $29–35","src":"https://layoverindex.com/cun/lounges/","gate":"C16"}
+]
+}}
