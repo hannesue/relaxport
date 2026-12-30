@@ -23,8 +23,8 @@ export function buildGraph(elements, project) {
     }
     return nodes.get(key);
   };
-  const link = (a, b, via) => {
-    const d = Math.hypot(a.x - b.x, a.z - b.z) + Math.abs(a.level - b.level) * 15;
+  const link = (a, b, via, cost = 1) => {
+    const d = (Math.hypot(a.x - b.x, a.z - b.z) + Math.abs(a.level - b.level) * 15) * cost;
     a.edges.push({ to: b.key, d, via }); b.edges.push({ to: a.key, d, via });
   };
   const elevators = new Set(elements.filter(e => e.type === 'node' && e.tags?.highway === 'elevator').map(e => e.id));
@@ -54,21 +54,23 @@ export function buildGraph(elements, project) {
     const keys = [...(byOsm.get(id) || [])].map(k => nodes.get(k)).sort((a, b) => a.level - b.level);
     for (let i = 1; i < keys.length; i++) link(keys[i - 1], keys[i], 'lift');
   }
-  stitch(nodes, link);
+  stitch(nodes, link, 4, 1);
+  // Real airport maps have bigger holes too: bridge them, but at a high cost so mapped paths win
+  stitch(nodes, link, 25, 4);
   return nodes;
 }
 
-// Mappers often leave tiny gaps between paths: join separate pieces on one floor that are within 4 m
-function stitch(nodes, link) {
+// Mappers often leave gaps between paths: join separate pieces on one floor that are within `max` metres
+function stitch(nodes, link, max, cost) {
   const up = new Map();
   const root = k => { while (up.has(k)) k = up.get(k); return k; };
   const join = (a, b) => { const x = root(a), y = root(b); if (x !== y) up.set(x, y); };
   for (const n of nodes.values()) for (const e of n.edges) join(n.key, e.to);
   const grid = new Map();
   for (const n of nodes.values()) {
-    const cx = Math.floor(n.x / 4), cz = Math.floor(n.z / 4);
+    const cx = Math.floor(n.x / max), cz = Math.floor(n.z / max);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const m of grid.get(`${n.level}:${cx + i}:${cz + j}`) || [])
-      if (root(n.key) !== root(m.key) && Math.hypot(n.x - m.x, n.z - m.z) <= 4) { link(n, m, 'walk'); join(n.key, m.key); }
+      if (root(n.key) !== root(m.key) && Math.hypot(n.x - m.x, n.z - m.z) <= max) { link(n, m, 'walk', cost); join(n.key, m.key); }
     const key = `${n.level}:${cx}:${cz}`;
     if (!grid.has(key)) grid.set(key, []);
     grid.get(key).push(n);

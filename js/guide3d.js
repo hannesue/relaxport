@@ -146,25 +146,42 @@ function viaSecurity(from, level) {
   return { path: [...one.path, ...two.path.slice(1)], via: [...one.via, ...two.via], joint };
 }
 
-// Plan from a point to the target. Never draws a straight line: no mapped path means written directions.
+// No mapped path: a rough direction via the best mapped stairs or lift, always shown as dots and labelled
+function roughRoute(from, level) {
+  const t = S.target, here = { x: from.x, z: from.z, level }, end = { x: t.p.x, z: t.p.z, level: t.level };
+  if (level === t.level) return { path: [here, end], via: ['walk'] };
+  let best = null, bd = Infinity, via = 'stairs or lift';
+  for (const n of S.nodes.values()) {
+    const e = n.level === level && n.edges.find(e => e.via !== 'walk');
+    const d = e && Math.hypot(n.x - from.x, n.z - from.z) + Math.hypot(n.x - t.p.x, n.z - t.p.z);
+    if (e && d < bd) { bd = d; best = n; via = e.via; }
+  }
+  const s = best || end;
+  return { path: [here, { x: s.x, z: s.z, level }, { x: s.x, z: s.z, level: t.level }, end], via: ['walk', via, 'walk'] };
+}
+
+// Plan from a point to the target. Mapped paths first; otherwise a clearly marked rough direction.
 function plan(from, level) {
   const t = S.target;
   if (!t) return;
   const crossing = S.side === 'land' && /^airside/.test(S.spot.zone || '');
-  const route = (crossing && viaSecurity(from, level)) || walk(from, level, t.p, t.level);
+  let route = (crossing && viaSecurity(from, level)) || walk(from, level, t.p, t.level);
   S.routeGroup.clear(); S.arrows = null; S.points = null; S.previewing = false; S.done = 0;
   const pin = label(S.spot.n, '#f4b393'); pin.position.set(t.p.x, t.level * FLOOR + 10, t.p.z); S.routeGroup.add(pin);
   S.walker.position.set(from.x, level * FLOOR, from.z);
   showLevel(level);
   const first = crossing ? 'First go through security. ' : S.side === 'air' && /^landside/.test(S.spot.zone || '') ? 'This spot is before security, so you would have to clear security again. ' : '';
-  if (!route || route.path.length < 2) {
-    const floors = t.level === level ? `It is on your floor (${level}).` : `Take stairs or a lift ${t.level > level ? 'up' : 'down'} from floor ${level} to floor ${t.level}.`;
-    $('gStep').textContent = first + floors;
-    $('gNote').textContent = `No walking path is mapped from where you are, so none is drawn. Follow the signs: ${S.spot.where}`;
-    return;
+  const rough = !route || route.path.length < 2;
+  if (rough) route = roughRoute(from, level);
+  // Drop repeated points, which the 3D curve cannot draw
+  for (let i = route.path.length - 1; i > 0; i--) {
+    const u = route.path[i - 1], v = route.path[i];
+    if (u.x === v.x && u.z === v.z && u.level === v.level) { route.path.splice(i, 1); route.via.splice(i - 1, 1); }
   }
+  if (route.path.length < 2) { $('gStep').textContent = first + 'You are right at the spot'; return; }
   S.points = route.path.map(vec);
   S.info = steps(route, S.spot.n);
+  if (rough) S.info.list[0].text = 'Head this way (rough direction)';
   if (route.joint != null) {
     let d = 0; for (let i = 1; i <= route.joint; i++) { const u = route.path[i - 1], v = route.path[i]; d += Math.hypot(v.x - u.x, v.z - u.z) + Math.abs(v.level - u.level) * 15; }
     S.info.list.push({ at: d, text: 'Go through security' }); S.info.list.sort((x, y) => x.at - y.at);
@@ -173,10 +190,16 @@ function plan(from, level) {
   for (let i = 1; i < S.points.length; i++) S.cum.push(S.cum[i - 1] + S.points[i - 1].distanceTo(S.points[i]));
   const curve = new THREE.CurvePath();
   for (let i = 1; i < S.points.length; i++) curve.add(new THREE.LineCurve3(S.points[i - 1].clone().setY(S.points[i - 1].y + 1.2), S.points[i].clone().setY(S.points[i].y + 1.2)));
-  S.routeGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 400, .8, 8), new THREE.MeshBasicMaterial({ color: 0xf4b393 })));
+  const paint = new THREE.MeshBasicMaterial({ color: 0xf4b393 });
+  if (rough) {
+    const n = Math.max(2, Math.round(curve.getLength() / 7));
+    for (let i = 0; i <= n; i++) { const dot = new THREE.Mesh(new THREE.SphereGeometry(.9, 10, 8), paint); dot.position.copy(curve.getPointAt(i / n)); S.routeGroup.add(dot); }
+  } else S.routeGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 400, .8, 8), paint));
   S.arrows = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(1.3, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })); S.routeGroup.add(m); return m; });
   S.curve = curve;
-  $('gNote').textContent = `${first}Route to ${t.exact}, from OpenStreetMap paths. Airport signs and staff come first.`;
+  $('gNote').textContent = rough
+    ? `${first}Dotted line: rough direction only, because no walking path is mapped here. Follow the signs: ${S.spot.where}`
+    : `${first}Route to ${t.exact}, from OpenStreetMap paths. Airport signs and staff come first.`;
   place(0);
   controls.target.copy(S.walker.position).lerp(S.points.at(-1), .5);
   const span = Math.max(90, Math.min(500, S.points[0].distanceTo(S.points.at(-1)) * 1.3));
