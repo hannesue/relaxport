@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "www": "rm -rf www && mkdir www && cp -r index.html styles.css manifest.json icon.svg icon-180.png icon-512.png js data vendor www/",
+    "www": "rm -rf www && mkdir www && cp -r index.html styles.css manifest.json icon.svg icon-180.png icon-192.png icon-512.png js data vendor www/",
     "ios": "npm run www && npx cap sync ios && npx cap open ios"
   },
   "dependencies": {

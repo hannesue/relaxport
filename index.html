@@ -50,6 +50,13 @@
     <div><strong id="gTitle"></strong><p id="gStep">Loading terminal…</p></div>
   </div>
   <div id="levels"></div>
+  <div id="where" class="panel" hidden>
+    <h3>Where are you now?</h3>
+    <div class="row" id="wSide"></div>
+    <label>Your floor</label><div class="row" id="wFloor"></div>
+    <input id="wGate" placeholder="Nearest gate (optional)" autocomplete="off">
+    <button id="wGo">Show the way</button>
+  </div>
   <div class="gbottom">
     <p id="gNote"></p>
     <div class="row">
@@ -61,6 +68,15 @@
   </div>
 </section>
 
+<div id="install" class="panel" hidden>
+  <img src="icon.svg?v=5" alt="">
+  <h3>Keep Nook on your phone</h3>
+  <p id="iText"></p>
+  <button id="iYes">Install</button>
+  <button id="iNo">Not now</button>
+</div>
+
 <script src="vendor/maplibre-gl.js"></script>
+<script type="module" src="js/install.js"></script>
 <script type="module" src="js/app.js"></script>
 </body></html>

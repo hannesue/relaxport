@@ -31,7 +31,7 @@ export function buildGraph(elements, project) {
   for (const w of elements) {
     const t = w.tags || {};
     if (w.type !== 'way' || !w.geometry || !w.nodes) continue;
-    const walk = ['footway', 'corridor', 'steps', 'pedestrian', 'path'].includes(t.highway) || t.indoor === 'corridor';
+    const walk = ['footway', 'corridor', 'steps', 'pedestrian', 'path'].includes(t.highway) || t.indoor === 'corridor' || t.indoor === 'area';
     if (!walk) continue;
     const pts = w.geometry.map(g => project(g.lon, g.lat));
     const lv = levelsOf(t);
@@ -54,7 +54,25 @@ export function buildGraph(elements, project) {
     const keys = [...(byOsm.get(id) || [])].map(k => nodes.get(k)).sort((a, b) => a.level - b.level);
     for (let i = 1; i < keys.length; i++) link(keys[i - 1], keys[i], 'lift');
   }
+  stitch(nodes, link);
   return nodes;
+}
+
+// Mappers often leave tiny gaps between paths: join separate pieces on one floor that are within 4 m
+function stitch(nodes, link) {
+  const up = new Map();
+  const root = k => { while (up.has(k)) k = up.get(k); return k; };
+  const join = (a, b) => { const x = root(a), y = root(b); if (x !== y) up.set(x, y); };
+  for (const n of nodes.values()) for (const e of n.edges) join(n.key, e.to);
+  const grid = new Map();
+  for (const n of nodes.values()) {
+    const cx = Math.floor(n.x / 4), cz = Math.floor(n.z / 4);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const m of grid.get(`${n.level}:${cx + i}:${cz + j}`) || [])
+      if (root(n.key) !== root(m.key) && Math.hypot(n.x - m.x, n.z - m.z) <= 4) { link(n, m, 'walk'); join(n.key, m.key); }
+    const key = `${n.level}:${cx}:${cz}`;
+    if (!grid.has(key)) grid.set(key, []);
+    grid.get(key).push(n);
+  }
 }
 
 export function nearest(nodes, p, level) {

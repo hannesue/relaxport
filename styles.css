@@ -84,3 +84,15 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 #levels{position:absolute;right:12px;top:38%;display:flex;flex-direction:column;gap:6px}
 #levels button{width:40px;height:40px;border-radius:50%;border:1px solid #4a5680;background:#172142;color:#fff;font-weight:700}
 #levels button.on{background:var(--peach);color:#2a1c30}
+
+/* Sheets: where are you, and install */
+.panel{position:fixed;z-index:12;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:460px;margin:auto;padding:20px;border-radius:26px;background:var(--paper);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35);animation:rise .4s ease;text-align:center}
+.panel h3{font:400 22px var(--serif);margin-bottom:12px}
+.panel label{display:block;margin:12px 0 6px;color:var(--soft);font-size:13px}
+.panel .row{flex-wrap:wrap;justify-content:center}
+.panel .row button{flex:1;min-width:48px;color:var(--ink);border-color:var(--rule);background:#fff}
+.panel .row button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.panel input{width:100%;margin-top:12px;padding:12px;border:1px solid var(--rule);border-radius:999px;background:#fff;text-align:center;font-size:16px}
+#wGo,#iYes{width:100%;margin-top:12px;padding:14px;border:0;border-radius:999px;background:var(--ink);color:#fff;font-weight:600}
+#iNo{margin-top:10px;border:0;background:none;color:var(--soft)}
+#install img{width:56px;height:56px;margin-bottom:8px}

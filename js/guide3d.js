@@ -10,7 +10,7 @@ const cache = new Map();
 
 const query = ([lon, lat]) => {
   const a = `(around:1800,${lat},${lon})`;
-  return `[out:json][timeout:25];(way${a}[indoor];way${a}["highway"~"^(footway|corridor|steps|pedestrian)$"];way${a}["aeroway"="terminal"];node${a}["highway"="elevator"];node${a}["aeroway"="gate"];node${a}[amenity];node${a}[shop];way${a}[amenity];);out body geom;`;
+  return `[out:json][timeout:25];(way${a}[indoor];way${a}["highway"~"^(footway|corridor|steps|pedestrian)$"];way${a}["aeroway"="terminal"];node${a}["highway"="elevator"];node${a}["aeroway"="gate"];node${a}[amenity];node${a}[shop];way${a}[amenity];node${a}[name~"security",i];);out body geom;`;
 };
 
 function label(text, color = '#eef1fb') {
@@ -42,7 +42,7 @@ function setup() {
     S.target = { p: { x: hit.x, z: hit.z }, level: S.level, exact: 'the pin you set', mine: true };
     try { localStorage.setItem(S.pinKey, JSON.stringify(S.target)); } catch { /* not remembered */ }
     $('repin').hidden = false;
-    plan(S.me || S.start(S.target.p), S.level);
+    if (S.me) plan(S.me, S.level); else { $('gStep').textContent = 'Pin saved. Now tap where you are standing'; }
   });
 }
 
@@ -128,23 +128,46 @@ function showLevel(level) {
 
 const vec = n => new THREE.Vector3(n.x, n.level * FLOOR, n.z);
 
-// Plan from a point to the target; falls back to a clearly labelled straight line
+// Walking route between two points over mapped paths only, or null
+function walk(from, level, to, toLevel) {
+  const a = nearest(S.nodes, from, level), b = nearest(S.nodes, to, toLevel);
+  if (!a || !b || a.dist > 40 || b.dist > 80 || a.node.level !== level) return null;
+  return astar(S.nodes, a.node.key, b.node.key);
+}
+
+// Before security but the spot is behind it: walk via the closest mapped security check
+function viaSecurity(from, level) {
+  const t = S.target;
+  const best = S.security.map(c => ({ c, d: Math.hypot(c.p.x - from.x, c.p.z - from.z) + Math.hypot(c.p.x - t.p.x, c.p.z - t.p.z) })).sort((x, y) => x.d - y.d)[0];
+  if (!best) return null;
+  const one = walk(from, level, best.c.p, best.c.level), two = one && walk(best.c.p, best.c.level, t.p, t.level);
+  if (!two) return null;
+  const joint = one.path.length - 1;
+  return { path: [...one.path, ...two.path.slice(1)], via: [...one.via, ...two.via], joint };
+}
+
+// Plan from a point to the target. Never draws a straight line: no mapped path means written directions.
 function plan(from, level) {
   const t = S.target;
   if (!t) return;
-  let route = null;
-  const a = nearest(S.nodes, from, level), b = nearest(S.nodes, t.p, t.level);
-  if (a && b && a.dist < 120 && b.dist < 80) route = astar(S.nodes, a.node.key, b.node.key);
-  S.routeGroup.clear();
-  if (route && route.path.length > 1) {
-    S.points = route.path.map(vec);
-    S.info = steps(route, S.spot.n);
-    $('gNote').textContent = `Route to ${t.exact}, from OpenStreetMap paths. Follow airport signs and staff first; security and closed doors are not mapped.`;
-  } else {
-    S.points = [new THREE.Vector3(from.x, level * FLOOR, from.z), new THREE.Vector3(t.p.x, t.level * FLOOR, t.p.z)];
-    const d = S.points[0].distanceTo(S.points[1]);
-    S.info = { total: d, list: [{ at: 0, text: `Head towards ${S.spot.n}` }] };
-    $('gNote').textContent = 'No connected indoor path is mapped here. The line shows direction only, not a walkway.';
+  const crossing = S.side === 'land' && /^airside/.test(S.spot.zone || '');
+  const route = (crossing && viaSecurity(from, level)) || walk(from, level, t.p, t.level);
+  S.routeGroup.clear(); S.arrows = null; S.points = null; S.previewing = false; S.done = 0;
+  const pin = label(S.spot.n, '#f4b393'); pin.position.set(t.p.x, t.level * FLOOR + 10, t.p.z); S.routeGroup.add(pin);
+  S.walker.position.set(from.x, level * FLOOR, from.z);
+  showLevel(level);
+  const first = crossing ? 'First go through security. ' : S.side === 'air' && /^landside/.test(S.spot.zone || '') ? 'This spot is before security, so you would have to clear security again. ' : '';
+  if (!route || route.path.length < 2) {
+    const floors = t.level === level ? `It is on your floor (${level}).` : `Take stairs or a lift ${t.level > level ? 'up' : 'down'} from floor ${level} to floor ${t.level}.`;
+    $('gStep').textContent = first + floors;
+    $('gNote').textContent = `No walking path is mapped from where you are, so none is drawn. Follow the signs: ${S.spot.where}`;
+    return;
+  }
+  S.points = route.path.map(vec);
+  S.info = steps(route, S.spot.n);
+  if (route.joint != null) {
+    let d = 0; for (let i = 1; i <= route.joint; i++) { const u = route.path[i - 1], v = route.path[i]; d += Math.hypot(v.x - u.x, v.z - u.z) + Math.abs(v.level - u.level) * 15; }
+    S.info.list.push({ at: d, text: 'Go through security' }); S.info.list.sort((x, y) => x.at - y.at);
   }
   S.cum = [0];
   for (let i = 1; i < S.points.length; i++) S.cum.push(S.cum[i - 1] + S.points[i - 1].distanceTo(S.points[i]));
@@ -153,9 +176,36 @@ function plan(from, level) {
   S.routeGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 400, .8, 8), new THREE.MeshBasicMaterial({ color: 0xf4b393 })));
   S.arrows = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(1.3, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })); S.routeGroup.add(m); return m; });
   S.curve = curve;
-  const pin = label(S.spot.n, '#f4b393'); pin.position.copy(S.points.at(-1)).y += 10; S.routeGroup.add(pin);
-  S.done = 0; S.previewing = false;
+  $('gNote').textContent = `${first}Route to ${t.exact}, from OpenStreetMap paths. Airport signs and staff come first.`;
   place(0);
+  controls.target.copy(S.walker.position).lerp(S.points.at(-1), .5);
+  const span = Math.max(90, Math.min(500, S.points[0].distanceTo(S.points.at(-1)) * 1.3));
+  camera.position.copy(controls.target).add(new THREE.Vector3(-span * .35, span * .85, span * .8));
+}
+
+// Ask where the person is: side of security, floor, and optionally the nearest gate
+function askWhere(elements, atAirport, me) {
+  const box = $('where'), floors = [...S.floors.keys()].filter(Number.isInteger).sort((a, b) => a - b);
+  let side = 'land', floor = floors.includes(0) ? 0 : floors[0];
+  const chips = (id, items, on, pick) => $(id).replaceChildren(...items.map(([value, text]) => {
+    const b = document.createElement('button'); b.textContent = text; b.className = value === on ? 'on' : '';
+    b.onclick = () => { pick(value); draw(); }; return b;
+  }));
+  const draw = () => {
+    chips('wSide', [['land', 'Before security'], ['air', 'After security']], side, v => side = v);
+    chips('wFloor', floors.map(f => [f, String(f)]), floor, v => { floor = v; showLevel(v); });
+  };
+  $('wGate').value = '';
+  draw(); box.hidden = false;
+  $('wGo').onclick = () => {
+    S.side = side; box.hidden = true; showLevel(floor);
+    const ref = $('wGate').value.replace(/\s/g, '').toUpperCase();
+    const gate = ref && elements.find(e => e.tags?.aeroway === 'gate' && String(e.tags.ref || '').toUpperCase().replace(/\s/g, '').split(/[;,/]/).includes(ref));
+    if (gate) return plan(S.project(gate.lon, gate.lat), levelsOf(gate.tags)[0]);
+    if (atAirport && !ref) return plan(me, floor);
+    $('gStep').textContent = 'Tap the floor where you are standing';
+    $('gNote').textContent = ref ? `Gate ${ref} is not on the map. Tap your position instead.` : 'Pick the floor on the right if needed, then tap your position.';
+  };
 }
 
 // Put the walker a given distance along the route and update the instruction
@@ -209,7 +259,8 @@ function startGps() {
       $('gNote').textContent = `No map pin yet. Tap the floor where this spot is to get a route: ${S.spot.where}`;
       return;
     }
-    if (first) { plan(p, S.level); first = false; }
+    if (first || !S.points) { $('where').hidden = true; plan(p, S.level); first = false; }
+    if (!S.points) return;
     const s = snap(p);
     if (s.d > 40 && coords.accuracy < 30) plan(p, S.level); else place(s.along, s.d > 20);
     $('gNote').textContent = `GPS accuracy about ${Math.round(coords.accuracy)} m. Indoors it can drift, and it cannot tell floors: pick yours on the right.`;
@@ -247,9 +298,9 @@ export async function openGuide(airport, spot, here, demo = false) {
   const mine = S = { spot, demo, level: 0, project: projector([airport[5], airport[4]]) };
   $('close').onclick = closeGuide; $('follow').onclick = startGps;
   $('follow').hidden = demo;
-  $('repin').hidden = true;
+  $('repin').hidden = true; $('where').hidden = true;
   $('repin').onclick = () => { try { localStorage.removeItem(mine.pinKey); } catch { /* nothing saved */ } stopGps(); openGuide(airport, spot, here, demo); };
-  $('preview').onclick = () => { if (!mine.points) { $('gNote').textContent = `No route yet. Tap the floor where this spot is first: ${spot.where}`; return; } stopGps(); if (mine.done >= mine.cum.at(-1) - 1) mine.done = 0; mine.previewing = true; };
+  $('preview').onclick = () => { if (!mine.points) { $('gNote').textContent = 'There is no walking route to preview yet. Tap the floor where you are.'; return; } stopGps(); if (mine.done >= mine.cum.at(-1) - 1) mine.done = 0; mine.previewing = true; };
   renderer.clear();
   let elements;
   try {
@@ -272,25 +323,21 @@ export async function openGuide(airport, spot, here, demo = false) {
   raf = requestAnimationFrame(frame);
   const me = here && S.project(here[0], here[1]);
   const atAirport = me && Math.hypot(me.x, me.z) < 2500;
-  // Start point: the user if they are at the airport, else the far end of the mapped paths
-  S.start = to => {
-    if (demo) return S.project(elements[0].geometry[0].lon, elements[0].geometry[0].lat);
-    if (atAirport) return me;
-    const near = indoor.filter(n => n.level === 0 && Math.hypot(n.x - to.x, n.z - to.z) < 300);
-    return near.sort((a, b) => Math.hypot(b.x - to.x, b.z - to.z) - Math.hypot(a.x - to.x, a.z - to.z))[0] || { x: to.x - 120, z: to.z + 60 };
-  };
+  S.security = elements.filter(e => e.type === 'node' && (e.tags?.amenity === 'security_control' || /security/i.test(e.tags?.name || '')))
+    .map(e => ({ p: S.project(e.lon, e.lat), level: levelsOf(e.tags)[0] }));
+  if (demo) {
+    const g = elements[0].geometry[0];
+    return plan(S.project(g.lon, g.lat), 0);
+  }
   if (!S.target) {
     const c = atAirport ? me : t;
-    S.walker.position.set(c.x, 0, c.z); S.walker.visible = true;
+    S.walker.position.set(c.x, 0, c.z);
     controls.target.set(c.x, 0, c.z); camera.position.set(c.x - 90, 130, c.z + 160);
     $('gStep').textContent = 'Tap the floor where this spot is';
-    $('gNote').textContent = `It is not on the map yet: ${spot.where}. Your tap sets the pin and draws the route.`;
+    $('gNote').textContent = `It is not on the map yet: ${spot.where}. Your tap sets the pin.`;
     return;
   }
-  const level = 0, from = S.start(t);
-  showLevel(level); plan(from, level);
-  controls.target.copy(S.walker.position).lerp(S.points.at(-1), .5);
-  const span = Math.max(90, Math.min(500, S.points[0].distanceTo(S.points.at(-1)) * 1.3));
-  camera.position.copy(controls.target).add(new THREE.Vector3(-span * .35, span * .85, span * .8));
-  if (!demo && !atAirport) $('gNote').textContent += ' Starting point is an example: tap the floor to set yours.';
+  S.walker.position.set(t.x, -1000, t.z); // hidden until we know where you are
+  $('gStep').textContent = 'Where are you now?';
+  askWhere(elements, atAirport, me);
 }
